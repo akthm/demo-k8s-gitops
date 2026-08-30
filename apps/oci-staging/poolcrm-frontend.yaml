@@ -21,7 +21,7 @@ spec:
 
         image:
           repository: docker.io/akthm/poolcrmclient
-          tag: Test-17
+          tag: Test-20
           pullPolicy: IfNotPresent
 
         replicaCount: 1
