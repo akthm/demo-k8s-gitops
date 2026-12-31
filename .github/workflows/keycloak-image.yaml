@@ -1,0 +1,49 @@
+name: keycloak-image
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, keycloak-off-bitnami]
+    paths: ["images/keycloak/**", ".github/workflows/keycloak-image.yaml"]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    # Native arm64 runner: the cluster nodes are arm64.
+    runs-on: ubuntu-24.04-arm
+    strategy:
+      matrix:
+        include:
+          - kc: "26.3.3"
+            oracle: "23.6.0.24.10"
+            ojdbc: 4c7aac1eeab327b60920e20d5d50c893e4f3f68bc323a7e158d862f08569ab2c
+            orai18n: 399cc95dee757eb902543a3f8db860593145749cf0407398c5e66b696bb9ed58
+            pki: 5fcf44559f5d60f840da4517f5728af4125b282251f6024e97b7aa17e0575fc4
+          - kc: "26.8.4"
+            oracle: "23.26.3.0.0"
+            ojdbc: 17ad1c2d5242432cc4db9e2a7f67762bc8a4086cbcb3cd81f6ffaa2a510c41d8
+            orai18n: f1583639ab751194b36c36a385ebf3c61655786c059f759066ec91b2e8924ae5
+            pki: 3e180d09700e56f167052c160b3a16ce5a953455187cc60986a853109fff2356
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: images/keycloak
+          platforms: linux/arm64
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/keycloak:${{ matrix.kc }}-oracle
+          build-args: |
+            KC_VERSION=${{ matrix.kc }}
+            ORACLE_VERSION=${{ matrix.oracle }}
+            OJDBC_SHA256=${{ matrix.ojdbc }}
+            ORAI18N_SHA256=${{ matrix.orai18n }}
+            ORACLEPKI_SHA256=${{ matrix.pki }}

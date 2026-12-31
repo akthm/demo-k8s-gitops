@@ -1,9 +1,9 @@
-{{- if .Values.keycloak.keycloakConfigCli.enabled }}
+{{- if ((.Values.keycloak.devMode).enabled) }}
 # ==============================================================================
 # Keycloak Realm ConfigMap
 # ==============================================================================
-# Platform realm configuration for keycloak-config-cli
-# This will auto-provision the realm with all OIDC clients
+# Platform realm, imported on start in dev mode
+# Includes all OIDC clients
 # ==============================================================================
 apiVersion: v1
 kind: ConfigMap

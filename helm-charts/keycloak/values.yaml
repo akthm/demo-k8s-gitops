@@ -8,115 +8,52 @@
 # - Grafana (Generic OAuth)
 # ==============================================================================
 
-# Important: after bitnami update use legacy image registry
-
-
-# Enable/disable Keycloak deployment
 keycloak:
   enabled: true
-  # ------------------------------------------------------------------------------
-  # Docker Image Configuration use legacy registry
+
+  # Built by .github/workflows/keycloak-image.yaml from images/keycloak/.
+  # Set digest once pushed; it takes precedence over tag.
   image:
-    registry: docker.io
-    repository: bitnamilegacy/keycloak
-    tag: 26.3.3-debian-12-r0
-  # ------------------------------------------------------------------------------
-  # Production Mode
-  # ------------------------------------------------------------------------------
-  production: false
-  proxy: edge  # TLS terminates at ingress
-  
-  # ------------------------------------------------------------------------------
-  # Replicas & High Availability
-  # ------------------------------------------------------------------------------
+    repository: ghcr.io/akthm/keycloak
+    tag: "26.3.3-oracle"
+    digest: ""
+    pullPolicy: IfNotPresent
+
   replicaCount: 1
-  
-  # ------------------------------------------------------------------------------
-  # Admin Credentials
-  # ------------------------------------------------------------------------------
-  auth:
-    adminUser: admin
-    adminPassword: "admin"  # Override with existingSecret in staging/prod
-    # Note: When using existingSecret, also set extraEnvVars to inject
-    # KC_BOOTSTRAP_ADMIN_USERNAME and KC_BOOTSTRAP_ADMIN_PASSWORD
-    # (Bitnami container expects KC_BOOTSTRAP_* variables)
-  
-  keycloakConfigCli:
-    enabled: false  # Disabled - configure Keycloak manually via Admin UI
-    image:
-      registry: docker.io
-      repository: bitnamilegacy/keycloak-config-cli
-      tag: 6.4.0-debian-12-r11
-  
-  # ------------------------------------------------------------------------------
-  # Database Configuration
-  # ------------------------------------------------------------------------------
-  postgresql:
-    enabled: true
-    image:
-      registry: docker.io
-      repository: bitnamilegacy/postgresql
-      tag: 17.6.0-debian-12-r4
-    auth:
-      postgresPassword: "postgres"
-      password: "keycloak"
-      database: keycloak
-      username: keycloak
-    primary:
-      persistence:
-        enabled: true
-        size: 8Gi
-  
-  # ------------------------------------------------------------------------------
-  # Service Configuration
-  # ------------------------------------------------------------------------------
-  service:
-    type: ClusterIP
-    ports:
-      http: 80
-      https: 443
-  
-  # ------------------------------------------------------------------------------
-  # Ingress Configuration
-  # ------------------------------------------------------------------------------
-  ingress:
-    enabled: false  # Enable per environment
-    ingressClassName: nginx
-    hostname: keycloak.localhost
-    annotations: {}
-    tls: false
-  
-  # ------------------------------------------------------------------------------
-  # Resource Limits
-  # ------------------------------------------------------------------------------
+
+  # Public URL. Becomes the token issuer.
+  hostname: https://keycloak.adaas-il.com
+
+  # "validate" stops startup if the image would change the schema.
+  migrationStrategy: validate
+
+  database:
+    schema: KEYCLOAK
+    # Name of the Secret holding username, password and jdbc-url
+    secretName: keycloak-postgres-credentials
+
+  # Secret holding admin-user and admin-password (used only on an empty database)
+  adminSecretName: keycloak-admin-credentials
+
+  ociCliImage: ghcr.io/oracle/oci-cli@sha256:6e7b5cb66fabad20658aa08d0636a7ee7c36df4a5942b4d4b695dc5473e2b0b9
+  busyboxImage: docker.io/library/busybox@sha256:58bbba3e479150e1b5b200c5a63c29242f95bf6a711ed6f7c88a98c3948fee5c
+
+  extraEnv: []
+
   resources:
     requests:
       cpu: 250m
-      memory: 512Mi
+      memory: 1Gi
     limits:
       cpu: 1000m
-      memory: 1Gi
-  
-  # ------------------------------------------------------------------------------
-  # Prometheus Metrics
-  # ------------------------------------------------------------------------------
+      memory: 2Gi
+
   metrics:
     enabled: true
-    service:
-      ports:
-        http: 9000  # Keycloak 25+ management interface port
     serviceMonitor:
       enabled: true
-      port: http-management  # Named port on the metrics service
-      path: /metrics
       labels:
         release: prometheus
-
-  # ------------------------------------------------------------------------------
-  # Extra Environment Variables
-  # ------------------------------------------------------------------------------
-  # Note: Define extraEnvVars in environment-specific files (values.stage.yaml)
-  # to avoid overriding. Helm does not merge array values.
 
 # ------------------------------------------------------------------------------
 # External Secrets Configuration

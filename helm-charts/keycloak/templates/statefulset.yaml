@@ -1,0 +1,228 @@
+{{- if .Values.keycloak.enabled }}
+{{- $kc := .Values.keycloak }}
+{{- $dev := (($kc.devMode).enabled) }}
+{{- $wallet := .Values.database.wallet.enabled }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "keycloak.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "keycloak.labels" . | nindent 4 }}
+    app.kubernetes.io/component: keycloak
+spec:
+  replicas: {{ $kc.replicaCount }}
+  # selector, serviceName and podManagementPolicy are immutable and match the
+  # previous Bitnami StatefulSet, so it is updated in place.
+  serviceName: {{ include "keycloak.fullname" . }}-headless
+  podManagementPolicy: Parallel
+  updateStrategy:
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      {{- include "keycloak.podSelector" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "keycloak.podSelector" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "keycloak.fullname" . }}
+      securityContext:
+        fsGroup: 1000
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      {{- if gt (int $kc.replicaCount) 1 }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "keycloak.podSelector" . | nindent 14 }}
+      {{- end }}
+      {{- if $wallet }}
+      initContainers:
+        - name: download-wallet
+          image: {{ $kc.ociCliImage }}
+          env:
+            - name: OCI_CLI_AUTH
+              value: instance_principal
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              oci os object get \
+                --namespace "$(cat /bucket-info/namespace)" \
+                --bucket-name "$(cat /bucket-info/bucket_name)" \
+                --name "$(cat /bucket-info/object_name)" \
+                --region "$(cat /bucket-info/region)" \
+                --file /wallet-download/wallet.zip \
+                --auth instance_principal
+          securityContext: &restricted
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: wallet-bucket-info
+              mountPath: /bucket-info
+              readOnly: true
+            - name: wallet-download
+              mountPath: /wallet-download
+        - name: extract-wallet
+          image: {{ $kc.busyboxImage }}
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              unzip -o /wallet-download/wallet.zip -d /wallet
+              sed -i 's|DIRECTORY="?/network/admin"|DIRECTORY="/opt/oracle/wallet"|g' /wallet/sqlnet.ora
+          securityContext: *restricted
+          volumeMounts:
+            - name: wallet-download
+              mountPath: /wallet-download
+              readOnly: true
+            - name: wallet-dir
+              mountPath: /wallet
+      {{- end }}
+      containers:
+        - name: keycloak
+          image: "{{ $kc.image.repository }}{{ if $kc.image.digest }}@{{ $kc.image.digest }}{{ else }}:{{ $kc.image.tag }}{{ end }}"
+          imagePullPolicy: {{ $kc.image.pullPolicy }}
+          {{- if $dev }}
+          args: ["start-dev", "--import-realm"]
+          {{- else }}
+          args: ["start", "--optimized"]
+          {{- end }}
+          env:
+            - name: KC_HOSTNAME
+              value: {{ $kc.hostname | quote }}
+            - name: KC_HOSTNAME_BACKCHANNEL_DYNAMIC
+              value: "true"
+            - name: KC_HTTP_ENABLED
+              value: "true"
+            - name: KC_PROXY_HEADERS
+              value: xforwarded
+            {{- if $dev }}
+            - name: KC_HEALTH_ENABLED
+              value: "true"
+            - name: KC_METRICS_ENABLED
+              value: "true"
+            - name: KC_BOOTSTRAP_ADMIN_USERNAME
+              value: {{ $kc.devMode.adminUser | quote }}
+            - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+              value: {{ $kc.devMode.adminPassword | quote }}
+            {{- else }}
+            - name: KC_BOOTSTRAP_ADMIN_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $kc.adminSecretName }}
+                  key: admin-user
+            - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $kc.adminSecretName }}
+                  key: admin-password
+            - name: KC_DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $kc.database.secretName }}
+                  key: jdbc-url
+            - name: KC_DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $kc.database.secretName }}
+                  key: username
+            - name: KC_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $kc.database.secretName }}
+                  key: password
+            - name: KC_DB_SCHEMA
+              value: {{ $kc.database.schema | quote }}
+            - name: KC_SPI_CONNECTIONS_JPA__QUARKUS__MIGRATION_STRATEGY
+              value: {{ $kc.migrationStrategy | quote }}
+            {{- end }}
+            {{- if $wallet }}
+            - name: TNS_ADMIN
+              value: /opt/oracle/wallet
+            - name: JAVA_OPTS_APPEND
+              value: "-Doracle.net.tns_admin=/opt/oracle/wallet"
+            {{- end }}
+            {{- with $kc.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: management
+              containerPort: 9000
+          startupProbe:
+            httpGet:
+              path: /health/started
+              port: management
+            periodSeconds: 5
+            failureThreshold: 120
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: management
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: management
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml $kc.resources | nindent 12 }}
+          securityContext:
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: {{ not $dev }}
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            {{- if not $dev }}
+            - name: data
+              mountPath: /opt/keycloak/data
+            {{- end }}
+            {{- if $wallet }}
+            - name: wallet-dir
+              mountPath: /opt/oracle/wallet
+              readOnly: true
+            {{- end }}
+            {{- if $dev }}
+            - name: realm-import
+              mountPath: /opt/keycloak/data/import
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        {{- if not $dev }}
+        - name: data
+          emptyDir: {}
+        {{- end }}
+        {{- if $wallet }}
+        - name: wallet-bucket-info
+          secret:
+            secretName: {{ include "keycloak.fullname" . }}-wallet-bucket-info
+            defaultMode: 0440
+        - name: wallet-download
+          emptyDir: {}
+        - name: wallet-dir
+          emptyDir: {}
+        {{- end }}
+        {{- if $dev }}
+        - name: realm-import
+          configMap:
+            name: {{ $kc.devMode.realmConfigMap }}
+        {{- end }}
+{{- end }}

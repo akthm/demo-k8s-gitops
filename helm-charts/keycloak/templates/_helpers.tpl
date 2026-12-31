@@ -47,3 +47,12 @@ Selector labels
 app.kubernetes.io/name: {{ include "keycloak.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
+
+{{/*
+Pod selector. Immutable on the StatefulSet; matches the former Bitnami labels.
+*/}}
+{{- define "keycloak.podSelector" -}}
+{{ include "keycloak.selectorLabels" . }}
+app.kubernetes.io/component: keycloak
+app.kubernetes.io/part-of: keycloak
+{{- end }}
