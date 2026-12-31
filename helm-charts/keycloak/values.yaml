@@ -12,11 +12,11 @@ keycloak:
   enabled: true
 
   # Built by .github/workflows/keycloak-image.yaml from images/keycloak/.
-  # Set digest once pushed; it takes precedence over tag.
+  # digest takes precedence over tag; update both together.
   image:
     repository: ghcr.io/akthm/keycloak
     tag: "26.3.3-oracle"
-    digest: ""
+    digest: "sha256:784d80692c9e5308882c5e577de66b7894f7d333343dda0fd29b78c0dfcd3115"
     pullPolicy: IfNotPresent
 
   replicaCount: 1

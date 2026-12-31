@@ -45,10 +45,7 @@ Done on the branch:
 - `values.local.yaml`: `start-dev` with the embedded database and realm import. **Not run yet.**
 - `values.oci-prod.yaml`: ported only. Autoscaling and hard anti-affinity were dropped; restore them before using prod.
 
-Remaining:
-
-- Push the branch to build the images. Make the GHCR package public, or add an image pull secret.
-- Put the image digest in `keycloak.image.digest`.
+Both images are published and publicly pullable. `values.yaml` pins the 26.3.3 digest; window 2 changes it to the 26.8.4 one.
 
 ### Rehearsal
 

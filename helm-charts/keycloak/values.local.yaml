@@ -8,6 +8,7 @@ keycloak:
   image:
     repository: quay.io/keycloak/keycloak
     tag: "26.3.3"
+    digest: ""
   hostname: http://keycloak.127.0.0.1.nip.io
   devMode:
     enabled: true
