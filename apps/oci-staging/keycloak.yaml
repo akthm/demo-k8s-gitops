@@ -31,9 +31,11 @@ spec:
     server: https://kubernetes.default.svc
     namespace: keycloak
   syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
+    # Auto-sync is paused for the move off Bitnami; restore once stable
+    # (docs/KEYCLOAK_MIGRATION_PLAN.md):
+    # automated:
+    #   prune: true
+    #   selfHeal: true
     syncOptions:
       - CreateNamespace=true
       - PrunePropagationPolicy=foreground
