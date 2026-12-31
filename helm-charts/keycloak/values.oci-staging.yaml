@@ -38,4 +38,6 @@ database:
     enabled: true
     refreshInterval: "24h"
     # TNS alias from tnsnames.ora (extracted from wallet)
-    tnsAlias: "stagingdb_high"
+    # Use the _tp service: _high runs DML in parallel, which fails Keycloak's
+    # migration with ORA-12838.
+    tnsAlias: "stagingdb_tp"

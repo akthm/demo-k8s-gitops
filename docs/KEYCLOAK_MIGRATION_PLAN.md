@@ -2,6 +2,12 @@
 
 Status (2026-12-31): Phase 1 code is on branch `keycloak-off-bitnami`. Nothing has been deployed.
 
+## Found in the rehearsal on ATP
+
+The 26.8.4 migration failed through `stagingdb_high` with `ORA-12838`, because that service runs DML in parallel. Use `stagingdb_tp` (changed in `values.oci-staging.yaml`, so it applies from window 1).
+
+Retested through `stagingdb_tp` on a fresh copy of the schema: the upgrade to 26.8.4 completed and the pod became Ready.
+
 ## Verified locally (throwaway Oracle Free 23, not ATP, no real data)
 
 - 26.3.3 image: fresh install, restart with `validate`, read-only filesystem, password login.
