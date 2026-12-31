@@ -5,7 +5,7 @@ imagePullSecrets: []
 
 storage:
   mirror:
-    enabled: true
+    enabled: false
     claimName: postgres-mirror-data
     size: 50Gi
     accessModes:
@@ -19,7 +19,7 @@ postgres:
     password: transit
 
   source:
-    enabled: true
+    enabled: false
     image:
       repository: postgres
       tag: "16"
@@ -35,7 +35,7 @@ postgres:
         memory: 512Mi
 
   mirror:
-    enabled: true
+    enabled: false
     image:
       repository: postgres
       tag: "16"
@@ -51,7 +51,7 @@ postgres:
         memory: 1Gi
 
 redpanda:
-  enabled: true
+  enabled: false
   startMemory: 1G
   image:
     repository: docker.redpanda.com/redpandadata/redpanda
@@ -70,7 +70,7 @@ redpanda:
       memory: 1Gi
 
 connect:
-  enabled: true
+  enabled: false
   heapOpts: "-Xms128M -Xmx512M"
   image:
     repository: etl-connect
@@ -87,7 +87,7 @@ connect:
       memory: 1Gi
 
 simulator:
-  enabled: true
+  enabled: false
   image:
     repository: etl-simulator
     tag: latest
@@ -102,7 +102,7 @@ simulator:
       memory: 256Mi
 
 prefect:
-  enabled: true
+  enabled: false
   image:
     repository: prefecthq/prefect
     tag: 3-python3.12
@@ -121,7 +121,7 @@ prefect:
       memory: 512Mi
 
 prefectRunner:
-  enabled: true
+  enabled: false
   image:
     repository: etl-prefect-runner
     tag: latest
@@ -138,13 +138,13 @@ prefectRunner:
 
 pgweb:
   source:
-    enabled: true
+    enabled: false
     image:
       repository: sosedoff/pgweb
       tag: latest
       pullPolicy: IfNotPresent
   mirror:
-    enabled: true
+    enabled: false
     image:
       repository: sosedoff/pgweb
       tag: latest
@@ -172,7 +172,7 @@ lakeConsumer:
   bucket: transit-lake
 
 portal:
-  enabled: true
+  enabled: false
   image:
     repository: nginx
     tag: "1.27-alpine"
@@ -181,7 +181,7 @@ portal:
     port: 8080
 
 ingress:
-  enabled: true
+  enabled: false
   className: nginx
   annotations:
     nginx.ingress.kubernetes.io/ssl-redirect: "true"
@@ -201,15 +201,15 @@ ingress:
     path: /
 
   prefect:
-    enabled: true
+    enabled: false
     host: prefect-transit.adaas-il.com
 
   pgwebSource:
-    enabled: true
+    enabled: false
     host: pgweb-source-transit.adaas-il.com
 
   pgwebMirror:
-    enabled: true
+    enabled: false
     host: pgweb-mirror-transit.adaas-il.com
 
   minio:
